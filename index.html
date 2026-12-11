@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>El Árbol de la Duda Razonable · Auditoría Visual de Datos</title>
+<style>
+  :root {
+    --bg: #080B10;
+    --surface: rgba(22, 27, 34, 0.72);
+    --surface-solid: #121721;
+    --border: rgba(240, 246, 252, 0.12);
+    --text: #F8FAFC;
+    --muted: #94A3B8;
+    --accent: #38BDF8;
+    --accent-glow: rgba(56, 189, 248, 0.35);
+    --emerald: #10B981;
+    --amber: #F59E0B;
+    --rose: #F43F5E;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif;
+    line-height: 1.6;
+  }
+
+  body {
+    overflow-x: hidden;
+    background-image: 
+      radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.08) 0%, transparent 45%),
+      radial-gradient(circle at 85% 60%, rgba(16, 185, 129, 0.06) 0%, transparent 45%),
+      linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+  }
+
+  .mono {
+    font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  /* Barra de progreso superior */
+  .progress-bar {
+    position: fixed;
+    top: 0; left: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--emerald));
+    width: 0%;
+    z-index: 100;
+    box-shadow: 0 0 12px var(--accent-glow);
+  }
+
+  /* Navegación flotante */
+  nav {
+    position: fixed;
+    top: 1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(92%, 960px);
+    padding: 0.75rem 1.5rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(13, 17, 23, 0.78);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    z-index: 90;
+  }
+
+  nav .brand {
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  nav .brand::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--emerald);
+    box-shadow: 0 0 8px var(--emerald);
+  }
+
+  nav .links {
+    display: flex;
+    gap: 1.5rem;
+  }
+
+  nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 0.85rem;
+    font-weight: 500;
+    transition: color 0.2s;
+  }
+
+  nav a:hover {
+    color: var(--text);
+  }
+
+  /* Animaciones de entrada al hacer scroll */
+  .reveal {
+    opacity: 0;
+    transform: translateY(28px);
+    transition: opacity 0.75s cubic-bezier(0.16, 1, 0.3, 1), transform 0.75s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .reveal.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Secciones */
+  section {
+    min-height: 100vh;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 7.5rem 2rem 5rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .pill-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: rgba(56, 189, 248, 0.1);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    padding: 0.35rem 0.9rem;
+    border-radius: 999px;
+    margin-bottom: 1.25rem;
+    width: fit-content;
+  }
+
+  h1 {
+    font-size: clamp(2.6rem, 5.5vw, 4.5rem);
+    font-weight: 850;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    margin-bottom: 1.3rem;
+  }
+
+  .gradient-text {
+    background: linear-gradient(135deg, #38BDF8 0%, #34D399 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  h2 {
+    font-size: clamp(1.9rem, 3.8vw, 3rem);
+    font-weight: 800;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    margin-bottom: 1rem;
+  }
+
+  .lead {
+    font-size: clamp(1.08rem, 1.7vw, 1.3rem);
+    color: var(--muted);
+    max-width: 60ch;
+    margin-bottom: 2.5rem;
+  }
+
+  /* Hero Grid */
+  .hero-grid {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 3rem;
+    align-items: center;
+  }
+
+  .tree-card {
+    background: var(--surface);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 2rem;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+    position: relative;
+  }
+
+  .tree-hint {
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-top: 0.75rem;
+  }
+
+  /* Nodos interactivos del SVG */
+  .svg-node {
+    cursor: pointer;
+    transition: transform 0.2s ease;
+  }
+  .svg-node:hover circle {
+    stroke: #34D399;
+    stroke-width: 3;
+  }
+
+  .pulse-ring {
+    animation: pulse 2.5s infinite;
+    transform-origin: center;
+  }
+
+  @keyframes pulse {
+    0% { opacity: 0.6; r: 14; }
+    70% { opacity: 0; r: 24; }
+    100% { opacity: 0; r: 24; }
+  }
+
+  /* Sección 2: Contraste Visual */
+  .comparison-panel {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+  }
+
+  .headline-card {
+    background: linear-gradient(160deg, rgba(56, 189, 248, 0.12), rgba(22, 27, 34, 0.9));
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    border-radius: 20px;
+    padding: 2.2rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .big-stat {
+    font-size: clamp(3.5rem, 6vw, 5rem);
+    font-weight: 900;
+    line-height: 1;
+    color: var(--accent);
+    margin: 0.5rem 0;
+  }
+
+  .audit-card {
+    background: var(--surface);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 2.2rem;
+  }
+
+  .bar-group {
+    margin-top: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .bar-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+  }
+
+  .track {
+    height: 14px;
+    background: rgba(8, 11, 16, 0.8);
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+
+  .fill {
+    height: 100%;
+    border-radius: 999px;
+    width: 0%;
+    transition: width 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .metrics-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.25rem;
+  }
+
+  .m-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.5rem;
+    transition: transform 0.2s, border-color 0.2s;
+  }
+
+  .m-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(255, 255, 255, 0.25);
+  }
+
+  .m-card .val {
+    font-size: 1.85rem;
+    font-weight: 800;
+    margin-bottom: 0.35rem;
+  }
+
+  /* Sección 3: Tarjetas de Auditoría Interactivas */
+  .q-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 1.2rem;
+  }
+
+  .q-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.6rem;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.25s ease;
+  }
+
+  .q-box:hover {
+    border-color: var(--accent);
+    transform: translateY(-4px);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+  }
+
+  .q-badge {
+    font-size: 0.85rem;
+    font-weight: 800;
+    color: var(--accent);
+    background: rgba(56, 189, 248, 0.12);
+    padding: 0.25rem 0.65rem;
+    border-radius: 6px;
+    display: inline-block;
+    margin-bottom: 0.8rem;
+  }
+
+  .q-box h3 {
+    font-size: 1.15rem;
+    margin-bottom: 0.5rem;
+    color: var(--text);
+  }
+
+  .q-box p {
+    font-size: 0.92rem;
+    color: var(--muted);
+  }
+
+  /* Sección 4: Cierre Transmedia */
+  .cta-banner {
+    background: linear-gradient(135deg, rgba(22, 27, 34, 0.95), rgba(14, 24, 38, 0.95));
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    border-radius: 24px;
+    padding: 3.5rem 2.5rem;
+    text-align: center;
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6);
+  }
+
+  .cta-actions {
+    display: flex;
+    justify-content: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-top: 2rem;
+  }
+
+  .btn {
+    padding: 1rem 1.9rem;
+    border-radius: 12px;
+    font-weight: 700;
+    font-size: 0.95rem;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    transition: all 0.2s ease;
+  }
+
+  .btn-glow {
+    background: linear-gradient(135deg, var(--accent), var(--emerald));
+    color: #080B10;
+    box-shadow: 0 8px 25px rgba(56, 189, 248, 0.3);
+  }
+
+  .btn-glow:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 30px rgba(56, 189, 248, 0.45);
+  }
+
+  .btn-outline {
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .btn-outline:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  footer {
+    text-align: center;
+    padding: 2rem;
+    font-size: 0.85rem;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+  }
+
+  @media (max-width: 850px) {
+    .hero-grid, .comparison-panel, .metrics-row {
+      grid-template-columns: 1fr;
+    }
+    nav .links { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="progress-bar" id="progressBar"></div>
+
+<nav>
+  <div class="brand mono">MARGEN DE LO POSIBLE</div>
+  <div class="links">
+    <a href="#portada">Inicio</a>
+    <a href="#caso">El Caso</a>
+    <a href="#metodo">Las 5 Preguntas</a>
+    <a href="#expediente">Expediente</a>
+  </div>
+</nav>
+
+<!-- SECCIÓN 1: PORTADA -->
+<section id="portada">
+  <div class="hero-grid reveal">
+    <div>
+      <div class="pill-tag mono">● AUDITORÍA DE DATOS · CASO REAL</div>
+      <h1>El Árbol de la <span class="gradient-text">Duda Razonable</span></h1>
+      <p class="lead">Cinco preguntas esenciales antes de convertir una cifra oficial o un titular en una conclusión definitiva.</p>
+      <a href="#caso" class="btn btn-glow mono">↓ Auditar el caso ahora</a>
+    </div>
+
+    <div class="tree-card">
+      <svg viewBox="0 0 320 290" width="100%" height="auto" fill="none">
+        <defs>
+          <linearGradient id="branchGrad" x1="0" y1="290" x2="320" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#38BDF8"/>
+            <stop offset="100%" stop-color="#10B981"/>
+          </linearGradient>
+        </defs>
+        <!-- Ramas -->
+        <path d="M160 265 V175 M160 175 L85 115 M160 175 L235 115 M85 115 L50 60 M85 115 L120 60 M235 115 L200 60 M235 115 L270 60 M160 175 V45" stroke="url(#branchGrad)" stroke-width="3" stroke-linecap="round"/>
+        
+        <!-- Raíz -->
+        <circle cx="160" cy="265" r="9" fill="#38BDF8"/>
+        <circle cx="160" cy="175" r="7" fill="#080B10" stroke="#38BDF8" stroke-width="3"/>
+        <circle cx="85" cy="115" r="6" fill="#080B10" stroke="#38BDF8" stroke-width="2.5"/>
+        <circle cx="235" cy="115" r="6" fill="#080B10" stroke="#10B981" stroke-width="2.5"/>
+
+        <!-- Nodos clicables que llevan a cada pregunta -->
+        <a href="#q1" class="svg-node">
+          <circle cx="50" cy="60" r="15" fill="#121721" stroke="#38BDF8" stroke-width="2"/>
+          <text x="50" y="64" fill="#F8FAFC" font-size="11" font-weight="bold" text-anchor="middle" font-family="monospace">01</text>
+        </a>
+        <a href="#q2" class="svg-node">
+          <circle cx="120" cy="60" r="15" fill="#121721" stroke="#38BDF8" stroke-width="2"/>
+          <text x="120" y="64" fill="#F8FAFC" font-size="11" font-weight="bold" text-anchor="middle" font-family="monospace">02</text>
+        </a>
+        <a href="#q3" class="svg-node">
+          <circle class="pulse-ring" cx="160" cy="35" r="15" stroke="#10B981" stroke-width="2"/>
+          <circle cx="160" cy="35" r="15" fill="#10B981"/>
+          <text x="160" y="39" fill="#080B10" font-size="11" font-weight="bold" text-anchor="middle" font-family="monospace">03</text>
+        </a>
+        <a href="#q4" class="svg-node">
+          <circle cx="200" cy="60" r="15" fill="#121721" stroke="#10B981" stroke-width="2"/>
+          <text x="200" y="64" fill="#F8FAFC" font-size="11" font-weight="bold" text-anchor="middle" font-family="monospace">04</text>
+        </a>
+        <a href="#q5" class="svg-node">
+          <circle cx="270" cy="60" r="15" fill="#121721" stroke="#10B981" stroke-width="2"/>
+          <text x="270" y="64" fill="#F8FAFC" font-size="11" font-weight="bold" text-anchor="middle" font-family="monospace">05</text>
+        </a>
+      </svg>
+      <div class="tree-hint mono">Haz clic en cualquier nodo (01–05) para saltar a esa regla</div>
+    </div>
+  </div>
+</section>
+
+<!-- SECCIÓN 2: EL CASO Y LA TRAMPA DEL PROMEDIO -->
+<section id="caso">
+  <div class="reveal">
+    <div class="pill-tag mono">01 · LA TRAMPA DEL PROMEDIO</div>
+    <h2>Un titular brillante puede ocultar una <span class="gradient-text">brecha estructural</span></h2>
+    <p class="lead">Cuando miramos la cifra agregada sin desagregar cómo se conecta la gente, confundimos acceso ocasional con infraestructura real.</p>
+
+    <div class="comparison-panel">
+      <div class="headline-card">
+        <div>
+          <span class="mono" style="font-size:0.8rem;color:var(--accent);letter-spacing:0.1em;">EL TITULAR PÚBLICO</span>
+          <div class="big-stat mono">70 %</div>
+          <p style="font-size:1.1rem;font-weight:600;color:var(--text);">de la población usó Internet en 2024.</p>
+        </div>
+        <p style="font-size:0.9rem;color:var(--muted);margin-top:1.5rem;border-top:1px solid var(--border);padding-top:1rem;">
+          Suena a cobertura homogénea. Pero ¿qué mide realmente este indicador?
+        </p>
+      </div>
+
+      <div class="audit-card" id="barsTrigger">
+        <span class="mono" style="font-size:0.8rem;color:var(--emerald);letter-spacing:0.1em;">LO QUE REVELA EL CRUCE DE DATOS</span>
+        <h3 style="font-size:1.3rem;margin-top:0.3rem;">Desagregación por tipo de acceso</h3>
+        
+        <div class="bar-group">
+          <div>
+            <div class="bar-label">
+              <span>Acceso vía Datos Móviles</span>
+              <span class="mono" style="color:var(--accent);">96.0 %</span>
+            </div>
+            <div class="track">
+              <div class="fill" data-width="96%" style="background:linear-gradient(90deg, #38BDF8, #10B981);"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="bar-label">
+              <span>Banda Ancha Fija en Hogares</span>
+              <span class="mono" style="color:var(--amber);">1.8 %</span>
+            </div>
+            <div class="track">
+              <div class="fill" data-width="4%" style="background:var(--amber);"></div>
+            </div>
+          </div>
+        </div>
+
+        <p style="font-size:0.9rem;color:var(--muted);margin-top:1.5rem;">
+          La conectividad depende casi exclusivamente del teléfono móvil; la infraestructura fija doméstica permanece estancada por restricciones de inversión y capital (PIB).
+        </p>
+      </div>
+    </div>
+
+    <div class="metrics-row">
+      <div class="m-card">
+        <div class="val mono" style="color:var(--accent);">96 %</div>
+        <h4 style="margin-bottom:0.3rem;">Dependencia Celular</h4>
+        <p style="font-size:0.88rem;color:var(--muted);">Navegación condicionada a paquetes de datos y cobertura móvil.</p>
+      </div>
+      <div class="m-card">
+        <div class="val mono" style="color:var(--amber);">1.8 %</div>
+        <h4 style="margin-bottom:0.3rem;">Hogares Conectados</h4>
+        <p style="font-size:0.88rem;color:var(--muted);">La banda ancha fija sigue siendo marginal frente al promedio regional.</p>
+      </div>
+      <div class="m-card">
+        <div class="val mono" style="color:var(--emerald);">PIB / Cap</div>
+        <h4 style="margin-bottom:0.3rem;">Techo Material</h4>
+        <p style="font-size:0.88rem;color:var(--muted);">Sin capital para redes físicas, el promedio móvil maquilla el rezago fijo.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SECCIÓN 3: LAS 5 PREGUNTAS -->
+<section id="metodo">
+  <div class="reveal">
+    <div class="pill-tag mono">02 · PROTOCOLO DE AUDITORÍA</div>
+    <h2>Cinco preguntas antes de <span class="gradient-text">creer un gráfico</span></h2>
+    <p class="lead">Aplica este filtro metodológico a cualquier estadística pública antes de sacar conclusiones:</p>
+
+    <div class="q-grid">
+      <div class="q-box" id="q1">
+        <span class="q-badge mono">PREGUNTA 01</span>
+        <h3>¿Qué mide exactamente?</h3>
+        <p>Revisa la definición operativa: conectarse una vez al año desde un móvil no equivale a tener internet estable en casa.</p>
+      </div>
+
+      <div class="q-box" id="q2">
+        <span class="q-badge mono">PREGUNTA 02</span>
+        <h3>¿De dónde viene el dato?</h3>
+        <p>Identifica la fuente primaria, su metodología de recolección y el año exacto de corte estadístico.</p>
+      </div>
+
+      <div class="q-box" id="q3">
+        <span class="q-badge mono">PREGUNTA 03</span>
+        <h3>¿Qué oculta el promedio?</h3>
+        <p>Rompe la cifra global por territorios, edades, ingresos o tecnologías para ver las brechas reales.</p>
+      </div>
+
+      <div class="q-box" id="q4">
+        <span class="q-badge mono">PREGUNTA 04</span>
+        <h3>¿Qué base material lo explica?</h3>
+        <p>Conecta el porcentaje con la economía real: inversión, infraestructura instalada y poder adquisitivo.</p>
+      </div>
+
+      <div class="q-box" id="q5">
+        <span class="q-badge mono">PREGUNTA 05</span>
+        <h3>¿Qué pregunta queda abierta?</h3>
+        <p>Detecta lo que la tabla no dice: calidad del servicio, velocidad real y costo relativo para las familias.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SECCIÓN 4: PUENTE TRANSMEDIA -->
+<section id="expediente">
+  <div class="cta-banner reveal">
+    <div class="pill-tag mono" style="margin:0 auto 1.2rem;">03 · ECOSISTEMA TRANSMEDIA</div>
+    <h2>El dato abre la pregunta; <span class="gradient-text">el contexto la responde</span></h2>
+    <p class="lead" style="margin:1rem auto 0;">
+      El Laboratorio interactivo mostró la trampa del promedio. Esta guía te entregó el método de auditoría. Explora ahora la documentación completa, las fuentes oficiales y el análisis histórico.
+    </p>
+    <div class="cta-actions">
+      <!-- Enlace real a tu Notion -->
+      <a href="https://grateful-ulna-c3e.notion.site/Expediente-Cl-nico-El-70-de-Internet-en-Cuba-42de30855e0d8038b1a0e6993c8720e8" target="_blank" class="btn btn-glow">📂 Abrir Expediente en Notion</a>
+      <a href="laboratorio.html" class="btn btn-outline">🧪 Volver al Laboratorio</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  Margen de lo Posible · Comunicación y Ciencia de Datos · 2026
+</footer>
+
+<script>
+  // Barra de progreso de lectura
+  window.addEventListener('scroll', () => {
+    const winScroll = document.documentElement.scrollTop;
+    const height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+    document.getElementById('progressBar').style.width = ((winScroll / height) * 100) + '%';
+  });
+
+  // Observador para animar secciones y llenar barras al entrar en pantalla
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+        // Si es el panel de barras, animar su ancho
+        entry.target.querySelectorAll('.fill').forEach(bar => {
+          bar.style.width = bar.dataset.width;
+        });
+      }
+    });
+  }, { threshold: 0.18 });
+
+  document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+</script>
+</body>
+</html>
